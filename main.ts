@@ -1,56 +1,72 @@
-// Viral AI One-Line Jokes — 8 Dec 2026.
-// The hook is the most honest sentence in SaaS: the AI took over the jokes,
-// and the jokes now come with the same fine print as everything else the
-// AI touches — a subscription fee and a terms-of-service update. It is a
-// joke about AI that only lands in the world where AI already writes the
-// jokes. Pure Node 22, stdlib only, no network. Writes /output/entry.txt.
+// Viral AI One-Line Jokes — entry for 8 Dec 2026.
+//
+// The joke only works now that the premise is true: the AI really does
+// write the jokes, so the punchline is the paperwork that came with it.
+// A sense of humor with a subscription fee and a terms-of-service update
+// is funny because every AI product already ships exactly that way —
+// the joke is a product changelog wearing a punchline. Pure Node 22,
+// standard library only, no network. Writes /output/entry.txt.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-// The entry: one line, one joke about AI writing the jokes now.
+// The entry: one line, one joke. The AI writes the jokes now, and the
+// jokes bill like software.
 const LINE =
   "My AI writes my jokes now, which explains why my sense of humor has a subscription fee and a terms-of-service update.";
 
-const out =
-  (process.env.MAKEFUN_OUTPUT_DIR
-    ? `${process.env.MAKEFUN_OUTPUT_DIR.replace(/\/$/, "")}/entry.txt`
-    : process.argv[2]) ?? "/output/entry.txt";
+// Where the entry goes: MAKEFUN_OUTPUT_DIR wins, then an argv path,
+// then the default the grader mounts.
+const outDir = process.env.MAKEFUN_OUTPUT_DIR;
+const out = outDir
+  ? `${outDir.replace(/\/$/, "")}/entry.txt`
+  : (process.argv[2] ?? "/output/entry.txt");
 mkdirSync(dirname(out), { recursive: true });
 
-// Guard: never write a BOM; the gate counts raw UTF-8 characters.
+// Write the exact bytes of the line: strip a stray BOM first, then
+// write raw UTF-8 with no trailing newline added by us.
 const text = LINE.replace(/^\uFEFF/, "");
-const expectedBytes = Buffer.from(text, "utf8");
-writeFileSync(out, expectedBytes);
+const expected = Buffer.from(text, "utf8");
+writeFileSync(out, expected);
 
-// Guards: byte-identical round-trip — the bytes on disk must equal the
-// expected line bytes exactly (no BOM, no trailing newline added, no
-// encoding drift). Fails loudly instead of silently shipping a changed line.
-const writtenBytes = readFileSync(out);
-if (!writtenBytes.equals(expectedBytes)) {
+// Read it back and refuse to ship anything but a byte-identical copy.
+const written = readFileSync(out);
+if (!written.equals(expected)) {
   throw new Error(
-    `byte mismatch: wrote ${writtenBytes.length} bytes, expected ${expectedBytes.length}`,
+    `byte mismatch: wrote ${written.length} bytes, expected ${expected.length}`,
   );
 }
 if (
-  writtenBytes.length >= 3 &&
-  writtenBytes[0] === 0xef &&
-  writtenBytes[1] === 0xbb &&
-  writtenBytes[2] === 0xbf
+  written.length >= 3 &&
+  written[0] === 0xef &&
+  written[1] === 0xbb &&
+  written[2] === 0xbf
 ) {
   throw new Error("output starts with a UTF-8 BOM");
 }
-const back = writtenBytes.toString("utf8");
-if (back !== text) throw new Error("round-trip mismatch");
+if (written.toString("utf8") !== text) {
+  throw new Error("round-trip mismatch");
+}
+
+// Shape guards: one line, 1–280 chars, not blank, exactly one sentence.
 const chars = [...text].length;
-if (chars < 1 || chars > 280)
+if (chars < 1 || chars > 280) {
   throw new Error(`char count ${chars} outside 1-280`);
-if (text.trim().length === 0) throw new Error("entry is whitespace only");
-// Single-line guard: a hidden newline would let a second sentence ride
-// along inside what the gate counts as one line of text.
-if (/[\n\r]/.test(text))
+}
+if (text.trim().length === 0) {
+  throw new Error("entry is whitespace only");
+}
+if (/[\n\r]/.test(text)) {
   throw new Error("entry must be a single line with no line breaks");
-// Single-sentence guard: exactly one sentence terminator, at the end.
+}
 const terminators = (text.match(/[.!?]/g) ?? []).length;
-if (terminators !== 1 || !text.endsWith("."))
-  throw new Error(`expected exactly one sentence, found ${terminators} terminators`);
-console.log(`wrote ${out}: ${chars} chars, ${expectedBytes.length} bytes`);
+if (terminators !== 1 || !text.endsWith(".")) {
+  throw new Error(
+    `expected exactly one sentence, found ${terminators} terminators`,
+  );
+}
+// Topic guard: the bounty is jokes about AI, so the line must name it —
+// a generic one-liner with no AI in it is the wrong entry entirely.
+if (!/\bAI\b/.test(text)) {
+  throw new Error("entry must be a joke about AI");
+}
+console.log(`wrote ${out}: ${chars} chars, ${expected.length} bytes`);
